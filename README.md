@@ -21,6 +21,10 @@ This workflow:
 
 - Video (diagram + request/response cases): https://github.com/ngduyd/n8n-ai-inbox-triage/releases/download/demo-v1/wf2-demo-real.mp4
 
+## Demo
+
+![Demo](docs/demo.gif)
+
 ## Workflow diagram
 
 ![Workflow diagram](docs/workflow-diagram.png)

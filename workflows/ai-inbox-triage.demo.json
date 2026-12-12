@@ -19,7 +19,7 @@
     },
     {
       "parameters": {
-        "jsCode": "\nconst body=$json.body ?? $json;\nconst text=String(body.body||'').replace(/\\s+/g,' ').trim();\nreturn [{json:{message_id:`msg_${Date.now()}`, from:String(body.from||'unknown'), subject:String(body.subject||'(no subject)'), body:text, received_at:new Date().toISOString()}}];\n"
+        "jsCode": "\nconst body=$json.body ?? $json;\nconst text=String(body.body||'').replace(/\\s+/g,' ').trim();\nreturn [{json:{message_id:`msg_${Date.now()}`, from:String(body.from||'unknown'), subject:String(body.subject||'(no subject)'), body:text, received_at:new Date().toISOString(), trace:[{gate:'webhook',ok:true,note:'received POST /inbox-triage'}]}}];\n"
       },
       "id": "2",
       "name": "Normalize Message",
@@ -32,7 +32,7 @@
     },
     {
       "parameters": {
-        "jsCode": "\nconst m=$json;\nconst t = (m.subject+' '+m.body).toLowerCase();\nlet intent='other', urgency='low', spam=false;\nif (/(backlink|crypto|casino|loan|seo package|guaranteed #1)/.test(t)) {intent='spam'; spam=true;}\nelse if (/(invoice|payment|refund|billing|charge)/.test(t)) {intent='billing'; urgency='medium';}\nelse if (/(cannot|can't|error|blocked|not working|login|help)/.test(t)) {intent='support'; urgency=/(today|urgent|asap|blocked)/.test(t)?'high':'medium';}\nelse if (/(demo|quote|pricing|automation|lead|hubspot|start)/.test(t)) {intent='lead'; urgency=/(today|this week|urgent|asap)/.test(t)?'high':'medium';}\nconst reply = intent==='lead'\n ? `Hi, thanks for reaching out. We can help route leads and speed up response time. Could you share your current tools and lead volume?`\n : intent==='support'\n ? `Hi, sorry for the trouble. I can help troubleshoot this. Could you share the exact error and when it started?`\n : intent==='billing'\n ? `Hi, thanks for letting us know. I can help with this billing issue. Please share the invoice/reference number.`\n : '';\nreturn [{json:{...m, classification:{intent, urgency, spam, language:'en', summary:m.subject, suggested_reply:reply}}}];\n"
+        "jsCode": "\nconst m=$json;\nconst t = (m.subject+' '+m.body).toLowerCase();\nlet intent='other', urgency='low', spam=false;\nif (/(backlink|crypto|casino|loan|seo package|guaranteed #1)/.test(t)) {intent='spam'; spam=true;}\nelse if (/(invoice|payment|refund|billing|charge)/.test(t)) {intent='billing'; urgency='medium';}\nelse if (/(cannot|can't|error|blocked|not working|login|help)/.test(t)) {intent='support'; urgency=/(today|urgent|asap|blocked)/.test(t)?'high':'medium';}\nelse if (/(demo|quote|pricing|automation|lead|hubspot|start)/.test(t)) {intent='lead'; urgency=/(today|this week|urgent|asap)/.test(t)?'high':'medium';}\nconst reply = intent==='lead'\n ? `Hi, thanks for reaching out. We can help route leads and speed up response time. Could you share your current tools and lead volume?`\n : intent==='support'\n ? `Hi, sorry for the trouble. I can help troubleshoot this. Could you share the exact error and when it started?`\n : intent==='billing'\n ? `Hi, thanks for letting us know. I can help with this billing issue. Please share the invoice/reference number.`\n : '';\nconst trace=[...(m.trace||[]), {gate:'normalize',ok:true,note:'cleaned subject/body'}, {gate:'classify',ok:true,note:`intent=${intent} urgency=${urgency}`}, {gate:'route',ok:true,note:`route -> ${intent}`}];\nreturn [{json:{...m, classification:{intent, urgency, spam, language:'en', summary:m.subject, suggested_reply:reply}, trace}}];\n"
       },
       "id": "3",
       "name": "Classify (Rule-Based Fallback)",
@@ -113,7 +113,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ {ok:true, action:'log_only', intent:'spam', message_id:$json.message_id, summary:$json.classification.summary} }}",
+        "responseBody": "={{ {ok:true, action:'log_only', intent:'spam', message_id:$json.message_id, summary:$json.classification.summary, trace:$json.trace} }}",
         "options": {
           "responseCode": 200
         }
@@ -130,7 +130,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ {ok:true, action:'create_draft_and_notify', intent:'lead', urgency:$json.classification.urgency, message_id:$json.message_id, draft:$json.classification.suggested_reply} }}",
+        "responseBody": "={{ {ok:true, action:'create_draft_and_notify', intent:'lead', urgency:$json.classification.urgency, message_id:$json.message_id, draft:$json.classification.suggested_reply, trace:$json.trace} }}",
         "options": {
           "responseCode": 200
         }
@@ -147,7 +147,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ {ok:true, action:'create_draft_and_task', intent:'support', urgency:$json.classification.urgency, message_id:$json.message_id, draft:$json.classification.suggested_reply} }}",
+        "responseBody": "={{ {ok:true, action:'create_draft_and_task', intent:'support', urgency:$json.classification.urgency, message_id:$json.message_id, draft:$json.classification.suggested_reply, trace:$json.trace} }}",
         "options": {
           "responseCode": 200
         }
@@ -164,7 +164,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ {ok:true, action:'create_draft_and_task', intent:'billing', urgency:$json.classification.urgency, message_id:$json.message_id, draft:$json.classification.suggested_reply} }}",
+        "responseBody": "={{ {ok:true, action:'create_draft_and_task', intent:'billing', urgency:$json.classification.urgency, message_id:$json.message_id, draft:$json.classification.suggested_reply, trace:$json.trace} }}",
         "options": {
           "responseCode": 200
         }
@@ -181,7 +181,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ {ok:true, action:'log_only', intent:'other', message_id:$json.message_id} }}",
+        "responseBody": "={{ {ok:true, action:'log_only', intent:'other', message_id:$json.message_id, trace:$json.trace} }}",
         "options": {
           "responseCode": 200
         }

@@ -17,10 +17,6 @@ This workflow:
 - logs actions for audit
 - captures failures in dead-letter + alert
 
-## Demo video
-
-- Video (diagram + request/response cases): https://github.com/ngduyd/n8n-ai-inbox-triage/releases/download/demo-v1/wf2-demo-real.mp4
-
 ## Demo
 
 ![Demo](docs/demo.gif)

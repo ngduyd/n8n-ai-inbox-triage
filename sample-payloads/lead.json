@@ -1,0 +1,5 @@
+{
+  "from": "prospect@example.com",
+  "subject": "Need automation for our sales leads",
+  "body": "Hi, we get leads from Facebook and our website but response is slow. Can you help us route leads to HubSpot and notify our sales team on Slack? We'd like to start this week."
+}

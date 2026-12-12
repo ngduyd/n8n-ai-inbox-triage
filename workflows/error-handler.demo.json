@@ -1,0 +1,47 @@
+{
+  "name": "AI Inbox Triage Error Handler (Demo)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "1",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const e=$json;return [{json:{timestamp:new Date().toISOString(),workflow:e.workflow?.name||'unknown',node:e.execution?.lastNodeExecuted||'',error:e.execution?.error?.message||'unknown',note:'Demo: production appends to Dead_Letters sheet + alert.'}}];"
+      },
+      "id": "2",
+      "name": "Format Error (Demo)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Format Error (Demo)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "err-demo-1"
+}

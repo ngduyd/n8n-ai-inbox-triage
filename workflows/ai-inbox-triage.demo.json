@@ -1,0 +1,278 @@
+{
+  "name": "AI Inbox Triage (Demo)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "inbox-triage",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "1",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst body=$json.body ?? $json;\nconst text=String(body.body||'').replace(/\\s+/g,' ').trim();\nreturn [{json:{message_id:`msg_${Date.now()}`, from:String(body.from||'unknown'), subject:String(body.subject||'(no subject)'), body:text, received_at:new Date().toISOString()}}];\n"
+      },
+      "id": "2",
+      "name": "Normalize Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst m=$json;\nconst t = (m.subject+' '+m.body).toLowerCase();\nlet intent='other', urgency='low', spam=false;\nif (/(backlink|crypto|casino|loan|seo package|guaranteed #1)/.test(t)) {intent='spam'; spam=true;}\nelse if (/(invoice|payment|refund|billing|charge)/.test(t)) {intent='billing'; urgency='medium';}\nelse if (/(cannot|can't|error|blocked|not working|login|help)/.test(t)) {intent='support'; urgency=/(today|urgent|asap|blocked)/.test(t)?'high':'medium';}\nelse if (/(demo|quote|pricing|automation|lead|hubspot|start)/.test(t)) {intent='lead'; urgency=/(today|this week|urgent|asap)/.test(t)?'high':'medium';}\nconst reply = intent==='lead'\n ? `Hi, thanks for reaching out. We can help route leads and speed up response time. Could you share your current tools and lead volume?`\n : intent==='support'\n ? `Hi, sorry for the trouble. I can help troubleshoot this. Could you share the exact error and when it started?`\n : intent==='billing'\n ? `Hi, thanks for letting us know. I can help with this billing issue. Please share the invoice/reference number.`\n : '';\nreturn [{json:{...m, classification:{intent, urgency, spam, language:'en', summary:m.subject, suggested_reply:reply}}}];\n"
+      },
+      "id": "3",
+      "name": "Classify (Rule-Based Fallback)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "string": [
+                  {
+                    "value1": "={{$json.classification.intent}}",
+                    "value2": "spam"
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "spam"
+            },
+            {
+              "conditions": {
+                "string": [
+                  {
+                    "value1": "={{$json.classification.intent}}",
+                    "value2": "lead"
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "lead"
+            },
+            {
+              "conditions": {
+                "string": [
+                  {
+                    "value1": "={{$json.classification.intent}}",
+                    "value2": "support"
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "support"
+            },
+            {
+              "conditions": {
+                "string": [
+                  {
+                    "value1": "={{$json.classification.intent}}",
+                    "value2": "billing"
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "billing"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "4",
+      "name": "Route by Intent",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        980,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:true, action:'log_only', intent:'spam', message_id:$json.message_id, summary:$json.classification.summary} }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "5",
+      "name": "Respond Spam",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1240,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:true, action:'create_draft_and_notify', intent:'lead', urgency:$json.classification.urgency, message_id:$json.message_id, draft:$json.classification.suggested_reply} }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "6",
+      "name": "Respond Lead",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1240,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:true, action:'create_draft_and_task', intent:'support', urgency:$json.classification.urgency, message_id:$json.message_id, draft:$json.classification.suggested_reply} }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "7",
+      "name": "Respond Support",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1240,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:true, action:'create_draft_and_task', intent:'billing', urgency:$json.classification.urgency, message_id:$json.message_id, draft:$json.classification.suggested_reply} }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "8",
+      "name": "Respond Billing",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1240,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {ok:true, action:'log_only', intent:'other', message_id:$json.message_id} }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "9",
+      "name": "Respond Other",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1240,
+        640
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Message": {
+      "main": [
+        [
+          {
+            "node": "Classify (Rule-Based Fallback)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify (Rule-Based Fallback)": {
+      "main": [
+        [
+          {
+            "node": "Route by Intent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Intent": {
+      "main": [
+        [
+          {
+            "node": "Respond Spam",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Support",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Billing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Other",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "demo-1"
+}

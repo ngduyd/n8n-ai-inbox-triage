@@ -15,7 +15,7 @@ This workflow:
 - routes by intent/urgency (spam, lead, support, billing, other)
 - creates a **draft reply** (does not auto-send)
 - logs actions for audit
-- captures failures in dead-letter + alert
+- captures failures in a dead-letter log
 
 ## Demo
 
@@ -27,21 +27,44 @@ This workflow:
 
 ## Workflow map
 
+Production (`workflows/ai-inbox-triage.json`):
+
 ```text
-Gmail Trigger / Webhook
+Gmail Trigger
   -> Normalize Message (Code)
   -> Classify (Rule-Based Fallback) (Code)
-  -> Parse & Validate JSON (Code)
-  -> Switch (spam/lead/support/billing/other)
-     spam    -> Log (Sheets) + Mark handled
-     lead    -> Create Draft Reply (Gmail, no send) + Log + Notify if urgent
-     support -> Create Draft Reply + Task row (Sheets) + Notify if urgent
-     billing -> Create Draft Reply + Task row + Notify
-     other   -> Log
-  -> Respond/Done
+  -> Route by Intent (Switch)
+     spam    -> Log Spam/Other (Sheets)
+     lead    -> Create Draft (Gmail) -> Log Task (Sheets) -> Notify (Slack)
+     support -> Create Draft (Gmail) -> Log Task (Sheets) -> Notify (Slack)
+     billing -> Create Draft (Gmail) -> Log Task (Sheets) -> Notify (Slack)
+     other   -> Log Spam/Other (Sheets)
+```
 
-Error Handler (separate workflow)
-  Error Trigger -> Format -> Dead_Letters sheet + Slack alert
+Demo (`workflows/ai-inbox-triage.demo.json`):
+
+```text
+Webhook
+  -> Normalize Message (Code)
+  -> Classify (Rule-Based Fallback) (Code)
+  -> Route by Intent (Switch)
+     spam    -> Respond Spam
+     lead    -> Respond Lead
+     support -> Respond Support
+     billing -> Respond Billing
+     other   -> Respond Other
+```
+
+Error handler, production (`workflows/error-handler.json`):
+
+```text
+Error Trigger -> Format Error (Code) -> Append Dead Letter (Sheets)
+```
+
+Error handler, demo (`workflows/error-handler.demo.json`):
+
+```text
+Error Trigger -> Format Error (Demo) (Code)
 ```
 
 ## Repo contents

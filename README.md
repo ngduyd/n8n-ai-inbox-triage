@@ -11,7 +11,7 @@ Support/sales inboxes mix spam, leads, billing issues, and urgent requests. Manu
 This workflow:
 - ingests a message (Gmail trigger in production, webhook in demo)
 - cleans message content
-- classifies with AI (JSON schema) **or** rule-based fallback when no API key
+- classifies with a rule-based classifier (Code node); there is no AI/LLM node in this workflow — to use one, replace the `Classify (Rule-Based Fallback)` Code node (or insert an LLM node right after it) and map its output to the same `classification` shape (`intent`, `urgency`, `spam`, `summary`, `suggested_reply`) before `Route by Intent`
 - routes by intent/urgency (spam, lead, support, billing, other)
 - creates a **draft reply** (does not auto-send)
 - logs actions for audit
@@ -30,7 +30,7 @@ This workflow:
 ```text
 Gmail Trigger / Webhook
   -> Normalize Message (Code)
-  -> Classify (AI LLM node)  [fallback: Rule-Based Classifier]
+  -> Classify (Rule-Based Fallback) (Code)
   -> Parse & Validate JSON (Code)
   -> Switch (spam/lead/support/billing/other)
      spam    -> Log (Sheets) + Mark handled
@@ -47,7 +47,7 @@ Error Handler (separate workflow)
 ## Repo contents
 
 - `workflows/ai-inbox-triage.demo.json` — demo-mode, no credentials (webhook + rule-based classifier)
-- `workflows/ai-inbox-triage.json` — production template (Gmail trigger + AI + Sheets/Gmail/Slack placeholders)
+- `workflows/ai-inbox-triage.json` — production template (Gmail trigger + rule-based classifier + Sheets/Gmail/Slack placeholders)
 - `workflows/error-handler.json` / `error-handler.demo.json`
 - `sample-payloads/` — lead/support/spam sample messages
 - `scripts/demo.sh` — post sample messages
@@ -69,7 +69,7 @@ Import `workflows/ai-inbox-triage.json` and connect credentials in n8n UI:
 - Gmail OAuth2 (trigger + draft)
 - Google Sheets OAuth2 (logs/tasks/dead letters)
 - Slack/Telegram (urgent alerts)
-- OpenAI/Claude credential for AI classification node (optional; rule-based fallback works)
+- OpenAI/Claude credential only if you swap in your own LLM classification node (see "What this solves"); the shipped classifier is rule-based and needs no credential
 
 Set env vars in n8n:
 - `INBOX_SHEET_ID` (spreadsheet id)
@@ -79,7 +79,7 @@ Set env vars in n8n:
 ## Safety
 
 - Drafts are created, **never auto-sent**.
-- AI output is parsed as JSON with validation/fallback.
+- Classification output is structured JSON (`classification` object) consumed by `Route by Intent`.
 - Every message is logged with action taken.
 - Errors go to dead-letter log.
 
@@ -87,6 +87,6 @@ Set env vars in n8n:
 
 | Input | Expected |
 |---|---|
-| `lead.json` | intent=lead, urgency=high, action=create_draft+notify |
-| `support.json` | intent=support, urgency=medium, action=create_draft+task |
+| `lead.json` | intent=lead, urgency=high, action=create_draft_and_notify |
+| `support.json` | intent=support, urgency=high, action=create_draft_and_task |
 | `spam.json` | intent=spam, action=log_only |

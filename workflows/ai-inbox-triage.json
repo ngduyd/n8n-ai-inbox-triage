@@ -61,7 +61,7 @@
         "jsCode": "\nconst m=$json;\nconst t = (m.subject+' '+m.body).toLowerCase();\nlet intent='other', urgency='low';\nif (/(backlink|crypto|casino|loan|seo package)/.test(t)) intent='spam';\nelse if (/(invoice|payment|refund|billing|charge)/.test(t)) {intent='billing'; urgency='medium';}\nelse if (/(cannot|can't|error|blocked|not working|login|help)/.test(t)) {intent='support'; urgency=/(today|urgent|asap|blocked)/.test(t)?'high':'medium';}\nelse if (/(demo|quote|pricing|automation|lead|hubspot|start)/.test(t)) {intent='lead'; urgency=/(today|this week|urgent|asap)/.test(t)?'high':'medium';}\nconst reply = intent==='spam' ? '' : `Hi, thanks for your message about \\\"${m.subject}\\\". We received it and will follow up shortly.`;\nreturn [{json:{...m, classification:{intent, urgency, spam:intent==='spam', language:'en', summary:m.subject, suggested_reply:reply, classifier:'rule_fallback'}}}];\n"
       },
       "id": "3",
-      "name": "Classify (Fallback/Placeholder)",
+      "name": "Classify (Rule-Based Fallback)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
@@ -75,48 +75,88 @@
           "values": [
             {
               "conditions": {
-                "string": [
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
                   {
-                    "value1": "={{$json.classification.intent}}",
-                    "value2": "spam"
+                    "leftValue": "={{$json.classification.intent}}",
+                    "rightValue": "spam",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
                   }
-                ]
+                ],
+                "combinator": "and"
               },
               "renameOutput": true,
               "outputKey": "spam"
             },
             {
               "conditions": {
-                "string": [
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
                   {
-                    "value1": "={{$json.classification.intent}}",
-                    "value2": "lead"
+                    "leftValue": "={{$json.classification.intent}}",
+                    "rightValue": "lead",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
                   }
-                ]
+                ],
+                "combinator": "and"
               },
               "renameOutput": true,
               "outputKey": "lead"
             },
             {
               "conditions": {
-                "string": [
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
                   {
-                    "value1": "={{$json.classification.intent}}",
-                    "value2": "support"
+                    "leftValue": "={{$json.classification.intent}}",
+                    "rightValue": "support",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
                   }
-                ]
+                ],
+                "combinator": "and"
               },
               "renameOutput": true,
               "outputKey": "support"
             },
             {
               "conditions": {
-                "string": [
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
                   {
-                    "value1": "={{$json.classification.intent}}",
-                    "value2": "billing"
+                    "leftValue": "={{$json.classification.intent}}",
+                    "rightValue": "billing",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
                   }
-                ]
+                ],
+                "combinator": "and"
               },
               "renameOutput": true,
               "outputKey": "billing"
@@ -280,14 +320,14 @@
       "main": [
         [
           {
-            "node": "Classify (Fallback/Placeholder)",
+            "node": "Classify (Rule-Based Fallback)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Classify (Fallback/Placeholder)": {
+    "Classify (Rule-Based Fallback)": {
       "main": [
         [
           {
